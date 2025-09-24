@@ -668,9 +668,59 @@ friendly_repl_reset:
             }
         }
 
-        ret = parse_compile_execute(&line, parse_input_kind, EXEC_FLAG_ALLOW_DEBUGGING | EXEC_FLAG_IS_REPL | EXEC_FLAG_SOURCE_IS_VSTR);
-        if (ret & PYEXEC_FORCED_EXIT) {
-            return ret;
+        const char *cmd = vstr_null_terminated_str(&line);
+        if (strncmp(cmd, "restart", 7) == 0) {
+            cmd += 7;
+            while (*cmd == ' ') cmd++;
+
+            if (*cmd == '\0') {
+                mp_hal_stdout_tx_str("REPL: restart command received\r\n");
+                return PYEXEC_FORCED_EXIT;
+            }
+
+            if (strncmp(cmd, "-f", 2) == 0) {
+                cmd += 2;
+                while (*cmd == ' ') cmd++;
+
+                if (*cmd == '\0') {
+                    mp_hal_stdout_tx_str("REPL: missing filename\r\n");
+                    goto invalid_restart;
+                }
+
+                const char *fname = cmd;
+                while (*cmd && *cmd != ' ') cmd++;
+                size_t len = cmd - fname;
+
+                while (*cmd == ' ') cmd++;
+                if (*cmd != '\0') {
+                    mp_hal_stdout_tx_str("REPL: too many arguments\r\n");
+                    goto invalid_restart;
+                }
+
+                if (len == 0 || len > 63) {
+                    mp_hal_stdout_tx_str("REPL: invalid filename\r\n");
+                    goto invalid_restart;
+                }
+
+                static char restart_file[64];
+                memcpy(restart_file, fname, len);
+                restart_file[len] = '\0';
+
+                mp_hal_stdout_tx_str("REPL: restart with file: ");
+                mp_hal_stdout_tx_str(restart_file);
+                mp_hal_stdout_tx_str("\r\n");
+                return PYEXEC_FORCED_EXIT;
+            }
+
+            // any other trailing tokens after "restart"
+            mp_hal_stdout_tx_str("REPL: invalid usage of restart\r\n");
+invalid_restart:
+            mp_hal_stdout_tx_str("Usage: restart OR restart -f <filename>\r\n");
+        } else {
+            ret = parse_compile_execute(&line, parse_input_kind, EXEC_FLAG_ALLOW_DEBUGGING | EXEC_FLAG_IS_REPL | EXEC_FLAG_SOURCE_IS_VSTR);
+            if (ret & PYEXEC_FORCED_EXIT) {
+                return ret;
+            }
         }
     }
 }
