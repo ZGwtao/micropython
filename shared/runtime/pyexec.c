@@ -669,13 +669,25 @@ friendly_repl_reset:
         }
 
         const char *cmd = vstr_null_terminated_str(&line);
-        if (strncmp(cmd, "restart", 7) == 0) {
+        if (strncmp(cmd, "exit", 4) == 0) {
+            cmd += 4;
+            while (*cmd == ' ') cmd++;
+
+            if (*cmd == '\0') {
+                mp_hal_stdout_tx_str("REPL: exit command received\r\n");
+                return PYEXEC_FORCED_EXIT;
+            } else {
+                mp_hal_stdout_tx_str("REPL: invalid usage of exit\r\n");
+                mp_hal_stdout_tx_str("Usage: exit\r\n");
+                // fall through, no return
+            }
+        } else if (strncmp(cmd, "restart", 7) == 0) {
             cmd += 7;
             while (*cmd == ' ') cmd++;
 
             if (*cmd == '\0') {
                 mp_hal_stdout_tx_str("REPL: restart command received\r\n");
-                return PYEXEC_FORCED_EXIT;
+                return PYEXEC_FORCED_RESTART;
             }
 
             if (strncmp(cmd, "-f", 2) == 0) {
@@ -709,7 +721,7 @@ friendly_repl_reset:
                 mp_hal_stdout_tx_str("REPL: restart with file: ");
                 mp_hal_stdout_tx_str(restart_file);
                 mp_hal_stdout_tx_str("\r\n");
-                return PYEXEC_FORCED_EXIT;
+                return PYEXEC_FORCED_RESTART;
             }
 
             // any other trailing tokens after "restart"
